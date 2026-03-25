@@ -1,26 +1,40 @@
-// The module 'vscode' contains the VS Code extensibility API
-// Import the module and reference it with the alias vscode in your code below
 import * as vscode from 'vscode';
+import { exec } from 'child_process';
 
-// This method is called when your extension is activated
-// Your extension is activated the very first time the command is executed
 export function activate(context: vscode.ExtensionContext) {
+    console.log('iina-link-opener is active!');
 
-	// Use the console to output diagnostic information (console.log) and errors (console.error)
-	// This line of code will only be executed once when your extension is activated
-	console.log('Congratulations, your extension "iina-link-opener" is now active!');
+    // Make iina:// links clickable in all files
+    const provider = vscode.languages.registerDocumentLinkProvider({ scheme: '*' }, {
+        provideDocumentLinks(document) {
+            const links: vscode.DocumentLink[] = [];
+            const regex = /iina:\/\/[^\s"]+/g;
+            const text = document.getText();
+            let match;
+            while ((match = regex.exec(text)) !== null) {
+                const start = document.positionAt(match.index);
+                const end = document.positionAt(match.index + match[0].length);
+                const range = new vscode.Range(start, end);
+                // Instead of just returning the URI, use a command to open it
+                const commandUri = vscode.Uri.parse(`command:iina-link-opener.openLink?${encodeURIComponent(JSON.stringify(match[0]))}`);
+                links.push(new vscode.DocumentLink(range, commandUri));
+            }
+            return links;
+        }
+    });
 
-	// The command has been defined in the package.json file
-	// Now provide the implementation of the command with registerCommand
-	// The commandId parameter must match the command field in package.json
-	const disposable = vscode.commands.registerCommand('iina-link-opener.helloWorld', () => {
-		// The code you place here will be executed every time your command is executed
-		// Display a message box to the user
-		vscode.window.showInformationMessage('Hello World from iina-link-opener!');
-	});
+    context.subscriptions.push(provider);
 
-	context.subscriptions.push(disposable);
+    // Command that actually opens IINA
+    const disposable = vscode.commands.registerCommand('iina-link-opener.openLink', (link: string) => {
+        exec(`open "${link}"`, (err) => {
+            if (err) {
+                vscode.window.showErrorMessage('Failed to open IINA: ' + err.message);
+            }
+        });
+    });
+
+    context.subscriptions.push(disposable);
 }
 
-// This method is called when your extension is deactivated
 export function deactivate() {}
